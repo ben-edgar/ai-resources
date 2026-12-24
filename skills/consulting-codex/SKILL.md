@@ -1,6 +1,6 @@
 ---
 name: consulting-codex
-description: Use when asked to review code, a diff, a PR, a plan, or a task result; to get a second opinion, sanity-check an approach, or cross-check work with another model; or to hand off a well-scoped implementation, refactor, migration, or batch edit to another agent — covers driving the codex CLI non-interactively as a reviewer or as an implementer.
+description: Use when asked to review code, a diff, a PR, a plan, or a task result; to get a second opinion, sanity-check an approach, or cross-check work with another model; or, only when the owner asks for it, to hand off a well-scoped implementation, refactor, migration, or batch edit to another agent — covers driving the codex CLI non-interactively as a reviewer (the main use) or as an implementer.
 ---
 
 # Consulting Codex
@@ -8,10 +8,10 @@ description: Use when asked to review code, a diff, a PR, a plan, or a task resu
 ## Overview
 
 The `codex` CLI (OpenAI Codex, `codex-cli`) is installed locally and runs a different model
-family than you. That makes it useful in two distinct modes:
+family than you. That makes it useful in two distinct modes, reviews first:
 
 - **Reviewer** — an independent second opinion on code, diffs, and plans. Read-only.
-- **Implementer** — a delegate that does well-scoped work in the workspace. Write-enabled.
+- **Implementer** — a delegate that does well-scoped work in the workspace. Write-enabled. Used only when the owner asks.
 
 **The modes have different sandboxes and are not interchangeable.** A reviewer that can write
 will start "helpfully" fixing things you did not ask it to fix, and you lose the clean diff
@@ -20,7 +20,7 @@ that made the review checkable. Decide which mode you are in *before* you build 
 | | Reviewer | Implementer |
 |---|---|---|
 | Sandbox | `-s read-only` **(mandatory)** | `-s workspace-write` |
-| Model | `gpt-6.2-sol` at `high` **(default)** | `gpt-6-luna` or `gpt-5.6-terra` |
+| Model | `gpt-6.3-astra` at `medium` **(default)** | `gpt-6-luna` or `gpt-5.6-terra` |
 | Output | Findings on stdout, back to you | Edits in the working tree |
 | Writes files? | **No** — unless the user explicitly asked for a review file | Yes, that's the point |
 
@@ -43,7 +43,7 @@ cannot recover it. No exceptions:
 **Pass the prompt as a heredoc to `-`, not as a shell argument:**
 
 ```bash
-codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort="high" - <<'PROMPT'
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort="medium" - <<'PROMPT'
 Review src/auth/session.ts for correctness. Focus on `expiresAt` handling.
 PROMPT
 ```
@@ -111,17 +111,19 @@ entire run and you have to start over.
 
 | Model | Use it for |
 |---|---|
-| `gpt-6.2-sol` | **Default reviewer — at `high`.** Spec review, plan review, code review, design critique. The successor to `gpt-6.1-sol`. Also the pick for **hard implementation**: intricate multi-file changes and architecture work. |
-| `gpt-6.1-sol` | **Previous default reviewer.** Still works; use it as a fallback if `gpt-6.2-sol` is unavailable. |
-| `gpt-6.2-astra` | **Escalation only.** The flagship (successor to `gpt-6-astra`), for truly gnarly problems: subtle concurrency, protocol/state-machine correctness, security-critical paths, or when a `gpt-6.2-sol` review at `xhigh` still comes back thin or contradictory. Don't reach for it by default. |
+| `gpt-6.3-astra` | **Default reviewer — at `medium`.** Spec review, plan review, code review, design critique. Use `high` for the first round of a large spec or plan review; later rounds and ordinary reviews stay at `medium`. Escalate to `high`, then `xhigh`, when a review comes back thin or contradictory. |
+| `gpt-6.2-sol` | **Previous default reviewer, and the fallback** if `gpt-6.3-astra` is unavailable (run it at `high`). It shares Astra's quota, so when codex is out of quota use Gemini instead. Still the pick for **hard implementation**: intricate multi-file changes and architecture work. |
+| `gpt-6.2-astra` | **Superseded by `gpt-6.3-astra`.** Don't use it for reviews. It still works if you need an older Astra. |
+| `gpt-6.1-sol` | Older reviewer. Still works; last-resort fallback. |
 | `gpt-5.6-terra` | **Default implementer.** Everyday work balancing reasoning with tool use: features against a clear spec, refactors, test writing, debugging with a known repro. There is no GPT-6 Terra yet, so this stays on 5.6. |
 | `gpt-6-luna` | **Mechanical implementer.** High-volume tasks with a clear goal and defined success criteria: renames, codemods, boilerplate, extraction, classification, structured summaries. Cheapest and fastest by far. |
 
-The GPT-6 models need a recent CLI. `gpt-6.2-sol` and `gpt-6.2-astra` are verified on
-**codex-cli 0.170.0** (2026-11-18). `gpt-6.1-sol` needs 0.160.0 or newer and `gpt-6-luna`
+The GPT-6 models need a recent CLI. `gpt-6.3-astra` is verified on
+**codex-cli 0.177.1** (2026-12-11); `gpt-6.2-sol` and `gpt-6.2-astra` on 0.170.0 (2026-11-18). `gpt-6.1-sol` needs 0.160.0 or newer and `gpt-6-luna`
 0.156.1 or newer. On a CLI that is too old a model fails with `Model metadata for '<model>' not found`,
 `not supported when using Codex with a ChatGPT account`, or
-`The '<model>' model requires a newer version of Codex`. Fix any of them with `codex update`.
+`The '<model>' model requires a newer version of Codex`. Fix any of them with `codex update`
+(`gpt-6.3-astra` needs 0.177.1 or newer; confirm with `codex --version`).
 
 ### Effort Levels
 
@@ -130,15 +132,28 @@ Set with `-c model_reasoning_effort="<level>"`.
 | Level | When |
 |---|---|
 | `low` | Quick well-defined tasks: mechanical edits on `gpt-6-luna`, style checks, obvious bugs, a fast sanity check on a small diff. |
-| `medium` | Balanced default for implementation — a feature against a clear spec. |
-| `high` | **Default for review on `gpt-6.2-sol`** — spec review, plan review, code review. Multi-step problems with tradeoffs; cross-file correctness reasoning. |
-| `xhigh` | Subtle correctness — concurrency, protocol/state machines, security-sensitive paths. Try `gpt-6.2-sol` at `xhigh` before escalating to `gpt-6.2-astra`. |
+| `medium` | **Default for review on `gpt-6.3-astra`** — spec, plan, and code review, and design critique. Also the balanced default for implementation — a feature against a clear spec. |
+| `high` | First round of a large spec or plan review on `gpt-6.3-astra`. Multi-step problems with tradeoffs; cross-file correctness reasoning. Also the effort for `gpt-6.2-sol` as the fallback reviewer. |
+| `xhigh` | Subtle correctness — concurrency, protocol/state machines, security-sensitive paths. Escalate `gpt-6.3-astra` from `high` to `xhigh` when a review comes back thin. |
 | `max` | Hardest problems, depth over speed. Slow and expensive; reserve it. |
 | `ultra` | Divisible complex tasks — codex fans out to parallel subagents. Whole-feature or whole-PR sweeps, not a single file. |
 
 **All GPT-6 models reject `minimal`** (e.g. `'minimal' is not supported with the
-'gpt-6.2-astra' model`). They accept `low` through `max`, and `ultra` at the CLI level.
+'gpt-6.3-astra' model`). They accept `low` through `max`, and `ultra` at the CLI level.
+`gpt-6.3-astra` was tried at `low`, `medium`, `high`, and `xhigh` and accepted all four.
 `gpt-6.2-sol` and `gpt-6.1-sol` also reject `none`; `gpt-6-luna` accepts it. Treat `low` as the practical floor everywhere.
+
+---
+
+## Checking the Quota
+
+The CLI has no usage or status command. Codex records its rate limits in each saved session's rollout file, and `scripts/codex-usage.py` reads the latest one: `python3 ~/.claude/skills/consulting-codex/scripts/codex-usage.py` (add `--json` for machine output). It prints percent used and reset time for the 5-hour and weekly windows.
+
+The reading is only as fresh as the last saved session: runs with `--ephemeral` write no rollout file, so after a stretch of ephemeral reviews the number is stale. The script prints the reading's age. For a fresh number, run one short non-ephemeral call first (for example `codex exec -s read-only -m gpt-6-luna -c model_reasoning_effort="low" 'Reply with the single word ok' < /dev/null`), then run the script.
+
+Check before starting an implementer run and between runs. A run that hits the limit stops mid-edit with `ERROR: You've hit your usage limit ... try again at <time>` at the end of its output and no final message, leaving a half-edited tree. One implementer run at medium effort on a multi-file task has used 35 to 50 points of the 5-hour window on a Plus plan.
+
+A second limit id, `premium`, usually reports no windows; the script skips it.
 
 ---
 
@@ -152,7 +167,9 @@ Consult codex as a reviewer when the user asks for a review or a second opinion,
 just finished a non-trivial implementation and are about to declare it done, when you are
 stuck and out of hypotheses, or before an expensive-to-reverse design decision.
 
-Skip it for trivial changes, when tests haven't been run yet (run them first — codex is not
+Before a gate review, run `scripts/codex-usage.py` (see Checking the Quota). When more than 80% of the 5-hour window is used (under 20% remains), say so and use Gemini instead (Helium, or Neon for a complex review) through the `consulting-gemini` skill.
+
+Skip it for a trivial change that will not become a PR (every PR gets an outside review), when tests haven't been run yet (run them first — codex is not
 verification), or when the user asked *you* to do the review.
 
 ## Reviewer Rules
@@ -184,8 +201,8 @@ briefly, but lead with what was asked.
 for you, and returns prioritized findings. It is read-only by nature.
 
 ```bash
-codex exec review --uncommitted -m gpt-6.2-sol -c model_reasoning_effort="high" < /dev/null
-codex exec review --base main   -m gpt-6.2-sol -c model_reasoning_effort="high" < /dev/null
+codex exec review --uncommitted -m gpt-6.3-astra -c model_reasoning_effort="medium" < /dev/null
+codex exec review --base main   -m gpt-6.3-astra -c model_reasoning_effort="medium" < /dev/null
 codex exec review --commit <sha> < /dev/null
 ```
 
@@ -195,7 +212,7 @@ custom PROMPT** — `codex exec review --base main - <<'PROMPT'` fails with "the
 use plain `codex exec` and name the range in the prompt (codex runs git itself):
 
 ```bash
-codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort="high" - <<'PROMPT'
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort="medium" - <<'PROMPT'
 Review the diff `git diff main..HEAD` (run it yourself).
 Focus on error handling and resource cleanup.
 PROMPT
@@ -227,7 +244,7 @@ Ask for concrete failure scenarios, not opinions. "Give inputs and state that pr
 wrong output" yields verifiable claims; "what do you think of this code" yields prose.
 
 ```bash
-codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort="high" - <<'PROMPT'
+codex exec -s read-only -m gpt-6.3-astra -c model_reasoning_effort="medium" - <<'PROMPT'
 Review src/auth/session.ts. Goal: sessions expire exactly 30 min after last activity,
 across server restarts. I'm most worried about clock handling and the restart path.
 Report findings ranked most-severe first; for each give file:line and a concrete
@@ -250,6 +267,8 @@ See `superpowers:receiving-code-review` for evaluating feedback rather than obey
 
 # Mode 2: Implementer
 
+On this account codex quota is reserved for reviews; implement with it only when the owner asks.
+
 Delegate to codex when the work is **well-scoped and independently verifiable**: a feature
 with a clear spec, a mechanical refactor across many files, a codemod, filling in test
 coverage, or a migration with a known target shape. Good candidates are ones where you can
@@ -268,7 +287,7 @@ them.
 
 **2. Pick the model by how much judgment the task needs:** `luna` for mechanical work with an
 unambiguous target, `terra` for real features and refactors, and `gpt-6.2-sol` only when the
-implementation itself is genuinely hard (`astra` if even that isn't enough).
+implementation itself is genuinely hard (`gpt-6.3-astra` if even that isn't enough).
 
 **3. Work on a clean tree.** Commit or stash first, so codex's changes arrive as a reviewable
 diff instead of mixed into yours.
@@ -321,10 +340,11 @@ will not let it start writing.
 | Passing `-o` on a routine review | Leaves an artifact nobody asked for. Read stdout; use `-o` only when a review file was requested. |
 | Using `--effort` or `--reasoning` | Neither exists. It's `-c model_reasoning_effort="..."`. |
 | Piping a diff into plain `codex exec` | Use `codex exec review --base <branch>` — better context than you can assemble. |
-| Defaulting to `max`/`ultra` | Slow and expensive. `gpt-6.2-sol` at `high` handles nearly every review; `xhigh` is the escalation. |
-| Defaulting to `gpt-6.2-astra` for reviews | Sol at `high` is the default. Save Astra for truly complex problems where Sol at `xhigh` came back thin. |
+| Defaulting to `max`/`ultra` | Slow and expensive. `gpt-6.3-astra` at `medium` handles nearly every review; `high`, then `xhigh`, is the escalation. |
+| Reviewing with `gpt-6.2-sol` or `gpt-6.2-astra` by habit | `gpt-6.3-astra` at `medium` is the default. Use Sol at `high` only as the fallback when 6.3 Astra is unavailable. Out of quota means Gemini, not Sol. |
 | Passing `minimal` effort to a GPT-6 model | Sol (6 and 6.1), Luna, and Astra all reject it. Use `low`. |
 | A GPT-6 model erroring about the Codex version or missing metadata | The CLI is too old. Run `codex update`. |
 | Delegating a vague task to an implementer | Plausible code aimed at the wrong target. Scope it and state success criteria. |
 | Trusting the implementer's success report | Read `git diff` and run the tests. |
 | Treating findings as verdicts | They're hypotheses. Verify each against the code. |
+| Starting an implementer run without checking the quota | A limit hit stops it mid-edit with no report. Run `scripts/codex-usage.py` first. |

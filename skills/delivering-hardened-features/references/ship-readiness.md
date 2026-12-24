@@ -16,7 +16,7 @@ below; a finding inside one is P2.
   still accepted?
 - Firestore/Storage rules: do they still admit writes from older clients that the
   product still supports?
-- State the required deploy order in the handoff. (DadTrack: `npm run deploy` from
+- State the required deploy order in the top PR's body. (DadTrack: `npm run deploy` from
   `functions/` targets debug; production is `npm run deploy:prod` and is a hard stop —
   the user runs it.)
 
@@ -45,8 +45,8 @@ below; a finding inside one is P2.
 - Docs the project requires per change are updated (DadTrack: `docs/CHANGELOG.md`,
   `docs/features/APP_FEATURES.md`, affected `docs/architecture/` files per AGENTS.md).
 - No debug flags, test-only hooks, or leftover logging in production paths.
-- Analyzer and formatter clean and the full gate green on the stack top (it starts at
-  the first Ship-readiness freeze).
+- Analyzer and formatter clean and the full gate green on the stack top (the first
+  full gate starts at the first Ship-readiness freeze).
 
 ## Carry-overs
 - Re-assess every "Unresolved at cap" item from earlier gates: still real? still
@@ -54,6 +54,5 @@ below; a finding inside one is P2.
   round the same way.
 
 ## PR bot sweep
-- Done by the orchestrator in parallel with this review, per `pr-feedback.md`
-  (threads, top-level comments and review bodies, after a bounded poll). Reviewers
-  don't fetch PR comments themselves.
+- Done by the orchestrator per `pr-feedback.md` (threads, top-level comments and
+  review bodies; timing is set there). Reviewers don't fetch PR comments themselves.
