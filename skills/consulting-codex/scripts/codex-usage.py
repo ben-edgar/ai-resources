@@ -84,9 +84,11 @@ def main():
             w = rl.get(key)
             if not w:
                 continue
-            reset = datetime.fromtimestamp(w["resets_at"], timezone.utc)
+            at = w.get("resets_at")
+            reset = datetime.fromtimestamp(at, timezone.utc) if at else None
             wins.append({"window": label(w), "used_percent": w.get("used_percent"),
-                         "resets_at": reset.isoformat(), "has_reset": reset <= now,
+                         "resets_at": reset.isoformat() if reset else None,
+                         "has_reset": bool(reset and reset <= now),
                          "_reset": reset})
         out[lid] = {"plan_type": rl.get("plan_type"), "reading_at": ts.isoformat(),
                     "age_minutes": int((now - ts).total_seconds() // 60),
@@ -107,9 +109,10 @@ def main():
                 print(f"  {w['window']}: window has reset since this reading (0% assumed)")
             else:
                 pct = w["used_percent"]
-                pct = int(pct) if float(pct).is_integer() else pct
-                print(f"  {w['window']}: {pct}% used, resets {fmt(w['_reset'])} "
-                      f"(in {dur((w['_reset'] - now).total_seconds())})")
+                used = "unknown use" if pct is None else f"{pct:g}% used"
+                resets = (f"resets {fmt(w['_reset'])} (in {dur((w['_reset'] - now).total_seconds())})"
+                          if w["_reset"] else "reset time unknown")
+                print(f"  {w['window']}: {used}, {resets}")
     return 0
 
 

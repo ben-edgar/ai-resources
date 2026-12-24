@@ -373,7 +373,8 @@ already-reviewed PR, except under the Owning-PR Exception.
    SHA for every changed flow; re-run any flow whose code changed since its evidence. Run the second full gate on
    the final top SHA. A confirmed P0/P1 from the final bot sweep is fixed on the
    finalization branch with its affected checks, pushed, and listed as "fixed,
-   unconfirmed by review"; it starts no new round and no second poll. For a change
+   unconfirmed by review"; it starts no new round and no second poll. If that is the
+   branch's first commit, open the finalization PR now and link it in the handoff. For a change
    visible in an app, leave the final build on a free simulator for the handoff.
 
 **Owning-PR Exception.** Fix in the earlier PR itself — not the finalization branch —

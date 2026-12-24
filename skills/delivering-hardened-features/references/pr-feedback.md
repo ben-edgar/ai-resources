@@ -31,8 +31,9 @@ only post status (deploy previews, CI summaries) unless they leave findings.
 
 ## 2. Bounded poll
 
-After the final push, poll every open PR in the stack whose current head has no bot
-review yet, in one background command, 20 minutes total:
+After the final push, poll every open PR in the stack whose current head is still
+missing a review from any expected bot, in one background command, 20 minutes total
+(when unsure, pass them all; the script checks each PR and bot pair):
 
 ```bash
 python3 ~/.claude/skills/delivering-hardened-features/scripts/poll_bots.py --bots <login,login,...> --minutes 20 <PR> [<PR> ...]
