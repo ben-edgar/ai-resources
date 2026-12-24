@@ -2,15 +2,18 @@
 
 Every reviewer in a round gets the same prompt, written to `PROMPT.md` in the review package.
 
-- **Codex:** `codex exec -s read-only --ephemeral --skip-git-repo-check -C "$S" -m gpt-6.2-sol -c model_reasoning_effort="high" - < "$S/PROMPT.md" > "$S/codex.md" 2> "$S/codex.err"`,
-  run in the background (see `consulting-codex`). For spec/plan gates, `$S` is a
+- **Codex:** `codex exec -s read-only --ephemeral --skip-git-repo-check -C "$S" -m gpt-6.3-astra -c model_reasoning_effort="medium" - < "$S/PROMPT.md" > "$S/codex.md" 2> "$S/codex.err"`,
+  run in the background (see `consulting-codex`). Use `high` only when Astra substitutes for Neon in
+  round 1 of a Spec or Plan gate. For spec/plan gates, `$S` is a
   snapshot of the repo at the frozen SHA, the same as for code.
 - **Opus:** Agent call with `model: "opus"`, pointing at `$S/PROMPT.md` and `$S`. It is
-  the Spec/Plan slot and the substitute at every other gate.
-- **Neon:** `cd "$S" && bash ~/.claude/skills/consulting-gemini/scripts/ask-gemini.sh --model gemini-4-neon-high --print-timeout 2400s < "$S/PROMPT.md" > "$S/neon.md" 2> "$S/neon.err"`,
-  run in the background. Add "Do not run shell commands; use only your file-reading and
-  search tools" to the header, or the run dies with exit 3.
-- **Which outside reviewer:** Codex (Sol) or Neon, per Reviewer Slots in SKILL.md.
+  the Spec/Plan slot and the last-resort substitute at every other gate.
+- **Helium or Neon:** `cd "$S"` first (the workspace is the current directory), then run
+  through `consulting-gemini` as a read-only reviewer (it names the model flag for
+  each), in the background, `--print-timeout 2400s`, reading
+  `$S/PROMPT.md` and writing `$S/gemini.md` and `$S/gemini.err`. Add "Do not run shell
+  commands; use only your file-reading and search tools" to the header, or the run dies
+  with exit 3.
 - **Unconfirmed findings from last round:** list them with your analysis and ask
   each reviewer to independently confirm or reject them, with a reason.
 
@@ -24,11 +27,12 @@ Every prompt has these parts, in order:
    and the spec/plan paths. For
    a PR: which plan tasks this PR covers, and the verification evidence so far.
 3. **Gate checklist** (below).
-4. **Round context** (Spec, Plan and Ship-readiness rounds 2–3: a full review with the
-   fixes called out): last round's findings with their resolution, and the delta (the
-   spec/plan diff or fix patch). Ask the reviewer to (a) confirm each fix, (b) hunt
-   regressions the delta introduced, then (c) review the rest of the artifact with
-   lighter weight. Keep effort `high`. The Per-PR round 2 uses the delta prompt below.
+4. **Round context** (rounds 2 and later): last round's findings with their
+   resolution, and the delta (the spec/plan diff or fix patch). Ask the reviewer to
+   (a) confirm each fix and (b) hunt regressions the delta introduced. Spec and Plan
+   round 2 stops there. Ship-readiness rounds 2–3, and a Spec or Plan round 3, add
+   (c) review the rest of the artifact with lighter weight. The Per-PR round 2 uses
+   the delta prompt below.
 
 ## Shared header
 
@@ -42,6 +46,7 @@ Read the project's AGENTS.md/CLAUDE.md first; its rules are requirements.
 Severity rubric:
 <paste rubric and calibration>
 Apply the calibration before rating anything P0 or P1; put the trace in Evidence.
+At spec and plan gates use the calibration's spec/plan meaning of P1.
 
 Output: a list, most severe first. Per finding:
 - Severity (P0/P1/P2/Nit)

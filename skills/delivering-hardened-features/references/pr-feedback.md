@@ -4,6 +4,9 @@ How to collect, triage and close PR-bot (and human) feedback across a stack with
 stalling. Always address PRs by number with `--repo`/explicit owner — never by
 checking a branch out.
 
+Timing: when finalization starts, read what the bots have posted (steps 3–4; do not
+wait). After the final push: one poll (step 2), then one sweep. Nothing in between.
+
 ```bash
 OWNER=$(gh repo view --json owner --jq .owner.login)
 REPO=$(gh repo view --json name --jq .name)
@@ -28,12 +31,15 @@ only post status (deploy previews, CI summaries) unless they leave findings.
 
 ## 2. Bounded poll
 
-A bot's verdict on a push doesn't exist yet right after the push. Poll the PRs
-pushed since the last poll — in one background command, 30 minutes total:
+After the final push, poll every open PR in the stack whose current head has no bot
+review yet, in one background command, 20 minutes total:
 
 ```bash
-python3 ~/.claude/skills/delivering-hardened-features/scripts/poll_bots.py --bots <login,login,...> --minutes 30 <PR> [<PR> ...]
+python3 ~/.claude/skills/delivering-hardened-features/scripts/poll_bots.py --bots <login,login,...> --minutes 20 <PR> [<PR> ...]
 ```
+
+Post "@codex review" on a PR only if the codex connector has not already reported
+quota on an earlier PR; once it has, skip it.
 
 A (PR, bot) pair is DONE when that bot has a review attached to the PR's **current
 head SHA**. `COMMENT_ONLY` means the bot answered with a top-level comment instead —
@@ -68,9 +74,10 @@ bodies are not findings.
 ## 4. Triage
 
 Each item becomes a `findings.md` entry (source = bot login + URL) and gets the
-same Refuted / Confirmed / Unconfirmed classification and severity as reviewer
-findings. Bots usually find real symptoms but propose fixes that break invariants
-they can't see — design the fix yourself.
+same Refuted / Confirmed / Unconfirmed classification, severity and disposition as
+reviewer findings. A bot's own P1 label carries no weight; classify with the rubric.
+Bots usually find real symptoms but propose fixes that break invariants they can't
+see — design the fix yourself.
 
 ## 5. Close the loop
 
@@ -92,6 +99,7 @@ gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t
 | Disposition | Action |
 |---|---|
 | Fixed (finalization PR or owning PR) | Reply with PR/SHA and test, resolve. |
-| Refuted | Reply with the technical reason. Resolve only if the reason fully closes it; otherwise leave open and list it in the handoff. |
+| Refuted | Reply with the technical reason. Resolve only if the reason fully closes it; otherwise leave open and list it in the top PR's body. |
+| Listed, not fixing (P2) | Reply with the one-line reason, resolve. |
 | Deferred / disagreement on product behavior | Reply with the reasoning and a `needs sign-off` decision ID; leave open. |
 | Top-level comment or review body | One `gh pr comment <PR> --repo $OWNER/$REPO` per PR summarizing the disposition of each item with its URL. |

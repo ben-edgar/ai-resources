@@ -55,14 +55,16 @@ edits to the original row.
 
 ```markdown
 ## <Gate> — round <n> — <UTC timestamp>
-Reviewers: codex gpt-6.2-sol high, gemini-4-neon-high  (or: opus substitute — codex limit)
+Reviewers: Astra medium, Neon  (or: Helium substitute — codex limit; Opus is last resort)
 
-| ID | Src | Claimed | Final | Status | Location | Finding |
-|---|---|---|---|---|---|---|
-| S1-3 | codex | P1 | P1 | confirmed | spec §4 | … |
+| ID | Src | Claimed | Final | Status | Disposition | Location | Finding |
+|---|---|---|---|---|---|---|---|
+| S1-3 | codex | P1 | P1 | confirmed | Fix now | spec §4 | … |
+
+Disposition: Fix now · Fix at finalization · Listed, not fixing (reason) · Refuted.
 
 Resolution events:
-- S1-3 — fixed in <sha> (verified by <test/command>) | refuted: <reason> | deferred: D<n>
+- S1-3 — fixed in <sha> (verified by <test/command>) | listed: <reason> | refuted: <reason> | deferred: D<n>
 
 Unresolved at cap: <IDs with "unfixed" or "fixed, unconfirmed", or "none">
 Ship-readiness carry-overs: <IDs, or "none">

@@ -1,6 +1,6 @@
 ---
 name: consulting-gemini
-description: Use when asked to consult Gemini, Neon, Hydrogen, Argon, Antigravity, or agy — a Gemini code review, plan review, spec review, second opinion, or design critique — or to hand a well-scoped implementation, refactor, or batch edit to Gemini, including runs where Gemini executes commands itself (Auto mode); also when a second model family is wanted alongside or instead of codex. Covers driving the Antigravity CLI (agy) headlessly as a read-only reviewer, an edits-only implementer, or an Auto-mode agent.
+description: Use when asked to consult Gemini, Helium, Neon, Hydrogen, Antigravity, or agy — a Gemini code review, plan review, spec review, second opinion, or design critique — or to hand a well-scoped implementation, refactor, or batch edit to Gemini, including runs where Gemini executes commands itself (Auto mode); also when a second model family is wanted alongside or instead of codex. Covers driving the Antigravity CLI (agy) headlessly as a read-only reviewer, an edits-only implementer, or an Auto-mode agent.
 ---
 
 # Consulting Gemini (Antigravity CLI)
@@ -8,8 +8,8 @@ description: Use when asked to consult Gemini, Neon, Hydrogen, Argon, Antigravit
 ## Overview
 
 `agy` (Antigravity CLI, `~/.local/bin/agy`) runs Google's Gemini models, including
-**Gemini 4 Neon**, the newest, **Gemini 4 Hydrogen**, and **Gemini 4 Argon**. These three
-frontier models are the only ones to consult. It is a different model family from you, so it is useful as:
+**Gemini Helium** (default reviewer), **Gemini 4 Neon** (complex reviews), and
+**Gemini 4 Hydrogen** (implementer). These three are the only ones to consult. It is a different model family from you, so it is useful as:
 
 - **Reviewer** (read-only): an independent read on code, diffs, plans, and specs. It cannot
   change files or run commands.
@@ -18,9 +18,13 @@ frontier models are the only ones to consult. It is a different model family fro
 - **Auto agent** (`--mode auto`): edits files and runs commands in a sandbox, so it can run the
   tests itself and iterate.
 
-Everything here was verified on **agy 1.5.7** (`agy --version`); Neon (added in 1.5.12) and
-the denial check were re-verified on **1.5.12**. If the version has moved,
-re-check any behavior you depend on, starting with the denial check under "Auto mode" below.
+Everything here was verified on **agy 1.5.7** (`agy --version`); the denial check was
+re-verified on **1.5.12**. Helium and Neon model ids were checked on **1.6.0**; the denial check
+was not re-run there (Gemini quota was exhausted). If the version has moved, re-check any
+behavior you depend on, starting with the denial check under "Auto mode" below.
+
+Helium as the default reviewer is a trial started 2026-12-18. Report thin or wrong Helium
+reviews to the owner.
 
 ## What agy can and can't do headlessly
 
@@ -88,7 +92,7 @@ All other arguments pass through to `agy`.
 
 ```bash
 G=~/.claude/skills/consulting-gemini/scripts/ask-gemini.sh
-cd /path/to/repo && bash "$G" --model gemini-4-neon-high --print-timeout 1200s \
+cd /path/to/repo && bash "$G" --model gemini-helium-high --print-timeout 1200s \
   > "$SCRATCHPAD/gemini-<topic>.txt" 2> "$SCRATCHPAD/gemini-<topic>.err" <<'PROMPT'
 ...prompt...
 PROMPT
@@ -109,21 +113,26 @@ That's a hard error.
 
 | Model | Use |
 |---|---|
-| `gemini-4-neon-high` | **Default reviewer:** code, plan, and spec review; design critique |
-| `gemini-4-neon-xhigh` | Subtle correctness (concurrency, state machines, security paths), or when a `high` review comes back thin |
-| `gemini-4-neon-{low,medium}` | Quick review sanity checks. Use when the user asks for Neon outside review |
-| `gemini-4-hydrogen-high` | Hard implementation; second reviewer or fallback if Neon is unavailable or out of quota |
+| `gemini-helium-high` | **Default reviewer:** code and delta review, plan and spec sanity checks, design critique, fallback when codex is out |
+| `gemini-helium-{low,medium}` | Quick review sanity checks |
+| `gemini-helium-xhigh` | Harder reviews when Neon is unavailable |
+| `gemini-4-neon-high` | **Complex reviews:** `risk: high` PR gates, ship-readiness, spec and plan gate reviews; or when a Helium review comes back thin |
+| `gemini-4-neon-xhigh` | Subtle correctness (concurrency, state machines, security paths) |
+| `gemini-4-neon-{low,medium}` | Quick Neon sanity checks. Use when the user asks for Neon outside review |
+| `gemini-4-hydrogen-high` | Hard implementation; second reviewer or fallback if Helium and Neon are unavailable or out of quota |
 | `gemini-4-hydrogen-xhigh` | Hardest implementation tasks; fallback for Neon `xhigh` reviews |
 | `gemini-4-hydrogen-medium` | **Default implementer:** features against a clear spec, refactors, tests |
 | `gemini-4-hydrogen-low` | Quick sanity checks, smoke tests |
-| `gemini-4-argon-{low,medium,high}` | The older frontier model. Use when the user asks for Argon, or as a fallback if Neon and Hydrogen are unavailable or out of quota. `gemini-4-argon-medium` is still the CLI default when `--model` is omitted, so always pass `--model` |
 
-Consult only Neon, Hydrogen, and Argon. `agy models` also lists Flash, orchestrators
+Argon is gone from `agy models` as of 1.6.0 (`gemini-4-argon-high` is rejected as unknown), so
+it was removed here. Always pass `--model`; don't rely on the CLI default.
+
+Consult only Helium, Neon, and Hydrogen. `agy models` also lists Carbon, orchestrators
 (including `gemini-pro-orchestrator-neon`), Claude and GPT-OSS models; don't use them here.
 
-Neon and Hydrogen support `low`/`medium`/`high`/`xhigh`; there is no `max`
-(`gemini-4-neon-max` and `gemini-4-hydrogen-max` are rejected as unknown models). Argon supports **only
-`low`/`medium`/`high`**; `xhigh` fails with `gemini-4-argon has no "xhigh" effort`. When
+Helium, Neon and Hydrogen support `low`/`medium`/`high`/`xhigh`; there is no `max`
+(`gemini-helium-max`, `gemini-4-neon-max` and `gemini-4-hydrogen-max` are rejected as unknown
+models; `--model gemini-helium --effort max` fails with `no "max" effort`). When
 Neon `xhigh` isn't enough, give it a sharper prompt, get a second read from Hydrogen `xhigh`, or
 use codex `xhigh`.
 
@@ -133,7 +142,9 @@ use codex `xhigh`.
 
 Use this when the user asks Gemini for a review or a second opinion, before declaring a
 non-trivial change done, before an expensive-to-reverse design decision, or when you're stuck.
-Skip it for trivial changes, and run the tests first. Gemini is not verification.
+Skip it for a trivial change that will not become a PR (every PR gets an outside review), and run the tests first. Gemini is not verification.
+
+Check quota with `agy usage` before a gate review: it prints the weekly limit remaining for Gemini models and the reset time. All Gemini models share it.
 
 **The review prompt has these parts, in order:**
 1. **Role and tools:** "You are a read-only reviewer. Do not run shell commands or edit
@@ -158,8 +169,11 @@ scenario. If you find nothing real, say so — do not manufacture findings.
 The diff under review (`git diff main...HEAD`):
 PROMPT
 git diff main...HEAD; } | bash ~/.claude/skills/consulting-gemini/scripts/ask-gemini.sh \
-  --model gemini-4-neon-high --print-timeout 1200s > "$SCRATCHPAD/gemini-review.txt" 2> "$SCRATCHPAD/gemini-review.err"
+  --model gemini-helium-high --print-timeout 1200s > "$SCRATCHPAD/gemini-review.txt" 2> "$SCRATCHPAD/gemini-review.err"
 ```
+
+For a complex review (`risk: high` gate, ship-readiness, spec or plan gate), use the same
+command with `--model gemini-4-neon-high`, or `gemini-4-neon-xhigh` for subtle correctness.
 
 For a plan or spec review, swap the goal and scope: "Review docs/plan.md against
 docs/spec.md. Find gaps, contradictions, unstated assumptions, and steps that can't be
@@ -254,7 +268,7 @@ the most recent one, but don't use it when other agy runs may have happened in b
 A follow-up without `--mode accept-edits` or `--mode auto` is a reviewer again and can't edit.
 
 ```bash
-bash "$G" --conversation <id> --model gemini-4-neon-high <<'PROMPT'
+bash "$G" --conversation <id> --model gemini-helium-high <<'PROMPT'
 Finding 2 assumes the caller holds the lock — it does, see caller.ts:88. Does that change
 your assessment?
 PROMPT
@@ -275,7 +289,8 @@ PROMPT
 | `--mode plan` for a review | It waits for plan approval that never comes. Use no `--mode` |
 | Expecting the `accept-edits` implementer to run tests | Commands are denied. You run them, or use Auto mode (Mode 3) |
 | Adding `permissions.allow` rules yourself | They are global. Ask the user |
-| `gemini-4-neon-high --effort high`, or Argon at `xhigh` | A suffixed name can't take `--effort`. Argon tops out at `high`, Neon and Hydrogen at `xhigh` |
+| `gemini-helium-high --effort high`, or any model at `max` | A suffixed name can't take `--effort`. Helium, Neon and Hydrogen top out at `xhigh` |
+| Running every review on Neon | Helium is the default reviewer; use Neon only for complex reviews |
 | Running from the wrong directory | The workspace is the cwd. Files outside it are denied. `cd` first |
 | Foreground run at `high` | Use `run_in_background: true` and set `--print-timeout` |
 | Resuming without `--mode accept-edits` | The follow-up becomes read-only. Pass the mode every call |
